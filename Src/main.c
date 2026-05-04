@@ -322,6 +322,41 @@ int main(void) {
       steer = (int16_t)(steerFixdt >> 16);  // convert fixed-point to integer
       speed = (int16_t)(speedFixdt >> 16);  // convert fixed-point to integer
 
+      // ####### VARIANT_WOODENHORSE #######
+      // Kick-to-go logic: a shoe kick on the FSR triggers WH_KICK_DURATION_MS of forward motion.
+      // Pulling the reins (button1 = BUTTON1_PORT/BUTTON1_PIN) immediately cancels the drive.
+      #ifdef VARIANT_WOODENHORSE
+      {
+        static uint8_t  wh_kickActive = 0;
+        static uint32_t wh_kickTimer  = 0;
+        static uint8_t  wh_fsrPrev    = 0;   // previous FSR state for rising-edge detection
+        uint8_t wh_fsrNow  = (input2[inIdx].raw > WH_FSR_THRESHOLD) ? 1U : 0U;
+        uint8_t wh_reins   = !HAL_GPIO_ReadPin(BUTTON1_PORT, BUTTON1_PIN); // active-low switch
+
+        if (wh_reins) {                       // Reins pulled -> immediate stop
+          wh_kickActive = 0;
+          speed = 0;
+        } else {
+          if (!wh_fsrPrev && wh_fsrNow && !wh_kickActive) {  // rising edge = new kick
+            wh_kickActive = 1;
+            wh_kickTimer  = HAL_GetTick();
+          }
+          if (wh_kickActive) {
+            if ((HAL_GetTick() - wh_kickTimer) >= WH_KICK_DURATION_MS) {
+              wh_kickActive = 0;
+              speed = 0;
+            } else {
+              speed = WH_KICK_SPEED;
+            }
+          } else {
+            speed = 0;                        // Default: stopped (safety for children)
+          }
+        }
+        wh_fsrPrev = wh_fsrNow;
+        steer = CLAMP(steer, -WH_MAX_STEER, WH_MAX_STEER);
+      }
+      #endif
+
       // ####### VARIANT_HOVERCAR #######
       #ifdef VARIANT_HOVERCAR
       if (inIdx == CONTROL_ADC) {               // Only use use implementation below if pedals are in use (ADC input)

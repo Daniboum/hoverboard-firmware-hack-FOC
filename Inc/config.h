@@ -20,6 +20,7 @@
   //#define VARIANT_HOVERBOARD  // Variant for HOVERBOARD build
   //#define VARIANT_TRANSPOTTER // Variant for TRANSPOTTER build https://github.com/NiklasFauth/hoverboard-firmware-hack/wiki/Build-Instruction:-TranspOtter https://hackaday.io/project/161891-transpotter-ng
   //#define VARIANT_SKATEBOARD  // Variant for SKATEBOARD build
+  //#define VARIANT_WOODENHORSE // Variant for motorized wooden horse (children's ride)
 #endif
 // ########################### END OF VARIANT SELECTION ############################
 
@@ -639,6 +640,50 @@
 
 
 
+// ######################### VARIANT_WOODENHORSE SETTINGS ##############################
+#ifdef VARIANT_WOODENHORSE
+/* MOTORIZED WOODEN HORSE FOR CHILDREN
+ * Left sensor board cable:
+ *   ADC1 (l_tx2 / PA2): Head potentiometer - steer left/right by tilting the horse head
+ *   ADC2 (l_rx2 / PA3): FSR under footrest  - child's shoe kick triggers forward motion
+ *   Button1 (Blue wire): Reins pull microswitch - immediate stop
+ * Right sensor board cable: debug UART (connect 3.3 V USB-UART adapter, RX only)
+ *
+ * Calibration:
+ *   Hold power button >5 s -> move head full left/right -> release to center -> confirm.
+ *   No FSR calibration needed (raw threshold used).
+ */
+  #define FLASH_WRITE_KEY         0x1120  // Unique flash key for WOODENHORSE
+  #define CONTROL_ADC             0       // ADC on left cable. Disables USART2.
+  #define SUPPORT_BUTTONS_LEFT            // Blue wire button = reins pull switch
+
+  // input1 = head potentiometer (middle-resting, returns to center)
+  // input2 = FSR (normal pot, 0 = no load, 4095 = full press)
+  #define PRI_INPUT1              2,  100, 2048, 3995, 150  // head poti: mid-resting, deadband 150
+  #define PRI_INPUT2              1,    0,    0, 4095,   0  // FSR: normal pot, full range
+
+  // ----- Child-safety speed limits -----
+  #define WH_MAX_SPEED            300     // [-1000,1000] Top forward speed (keep low!)
+  #define WH_KICK_SPEED           WH_MAX_SPEED // Speed applied for the kick duration
+  #define WH_MAX_STEER            350     // [-1000,1000] Max differential steering
+  #define WH_KICK_DURATION_MS    3000     // [ms]  Forward drive duration per shoe-kick
+  #define WH_FSR_THRESHOLD       1500     // [0-4095] ADC raw threshold to register a kick
+
+  // ----- Motor / filter settings -----
+  #undef  CTRL_MOD_REQ
+  #define CTRL_MOD_REQ            VLT_MODE   // Voltage mode: smooth coast to stop
+  #define FILTER                  3277        // 0.05f - gentle low-pass
+  #define RATE                    160         // 10.0f - gentle rate limiter
+  #define SPEED_COEFFICIENT       16384       // 1.0f
+  #define STEER_COEFFICIENT       8192        // 0.5f
+  #define I_MOT_MAX               10          // [A] Conservative current limit
+  #define N_MOT_MAX               500         // [rpm] Conservative speed limit
+  #define DEBUG_SERIAL_USART3                 // right cable debug output
+#endif
+// ####################### END OF VARIANT_WOODENHORSE SETTINGS ########################
+
+
+
 // ########################### UART SETIINGS ############################
 #if defined(FEEDBACK_SERIAL_USART2) || defined(CONTROL_SERIAL_USART2) || defined(DEBUG_SERIAL_USART2) || defined(SIDEBOARD_SERIAL_USART2) || \
     defined(FEEDBACK_SERIAL_USART3) || defined(CONTROL_SERIAL_USART3) || defined(DEBUG_SERIAL_USART3) || defined(SIDEBOARD_SERIAL_USART3)
@@ -686,7 +731,7 @@
 
 // ############################### VALIDATE SETTINGS ###############################
 #if !defined(VARIANT_ADC) && !defined(VARIANT_USART) && !defined(VARIANT_NUNCHUK) && !defined(VARIANT_PPM) && !defined(VARIANT_PWM) && \
-    !defined(VARIANT_IBUS) && !defined(VARIANT_HOVERCAR) && !defined(VARIANT_HOVERBOARD) && !defined(VARIANT_TRANSPOTTER) && !defined(VARIANT_SKATEBOARD)
+    !defined(VARIANT_IBUS) && !defined(VARIANT_HOVERCAR) && !defined(VARIANT_HOVERBOARD) && !defined(VARIANT_TRANSPOTTER) && !defined(VARIANT_SKATEBOARD) && !defined(VARIANT_WOODENHORSE)
   #error Variant not defined! Please check platformio.ini or Inc/config.h for available variants.
 #endif
 
